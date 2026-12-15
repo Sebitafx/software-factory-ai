@@ -1,6 +1,8 @@
 # Software Factory AI
 
-[Plantillas de petición y preguntas](docs/plantilla-pedido.md) · [Diagrama para clase](docs/flujo-software-factory.png)
+[Plantillas de petición y preguntas](docs/plantilla-pedido.md) · [Formulario descargable](docs/pedido.html) · [Diagrama para clase](docs/flujo-software-factory.png)
+
+Abre `docs/pedido.html` en tu navegador local. Escribe la idea o selecciona el ejemplo, elige cómo continuar y copia el mensaje en Codex. El formulario funciona sin conexión.
 
 ![Flujo desde las funcionalidades hasta una URL verificada](docs/flujo-software-factory.png)
 

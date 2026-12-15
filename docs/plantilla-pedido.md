@@ -1,6 +1,6 @@
 # Cómo pedir una aplicación web
 
-Abre **software-factory-ai** en Codex. Copia uno de los siguientes mensajes y reemplaza los corchetes. Si ya tienes la lista de funcionalidades, usa la versión corta. No incluyas claves ni datos personales.
+Abre **software-factory-ai** en Codex. Puedes abrir el [formulario local](pedido.html) en tu navegador o copiar uno de los siguientes mensajes y reemplazar los corchetes. Si ya tienes la lista de funcionalidades, usa la versión corta. No incluyas claves ni datos personales.
 
 ## 1. Pedido corto para la demostración
 

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="es">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Preparar una solicitud · Software Factory AI</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.5 system-ui,sans-serif;color:#0b1d40;background:#f6f8fc;margin:0}
+main{width:min(1160px,92%);margin:auto;padding:24px 0 52px}
+nav,header,.actions,.brand{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+nav{padding-bottom:18px;border-bottom:1px solid #dae1ed}.brand{font-weight:750;letter-spacing:-.4px}
+svg{background:#0b55d9;border-radius:11px;padding:6px}a{color:#174da6;text-decoration:none}a:hover{text-decoration:underline}
+header{margin:30px 0 24px}h1{font-size:clamp(28px,3.3vw,43px);line-height:1.14;letter-spacing:-1.25px;margin:0 0 10px}
+h2{margin:0;font-size:21px;letter-spacing:-.4px}p{margin:0;color:#546480}small{display:block;font-size:14px;color:#566781}button,textarea,select,input{font:inherit}
+button{background:white;padding:10px 16px;border:1px solid #c4d2ea;border-radius:10px;color:#114ab0;cursor:pointer;font-weight:600;font-size:15px}button:hover{background:#edf4ff}button:disabled{cursor:default;opacity:.55}
+.grid{display:grid;grid-template-columns:1.1fr 1fr;align-items:start;gap:24px}
+form,aside{border-radius:21px;padding:clamp(18px,2.35vw,32px)}
+form{background:white;border:1px solid #dfe6f2;display:grid;gap:18px}label{display:block;font-size:15px;font-weight:650}
+label span{color:#677792;font-size:13px;font-weight:400}
+input,textarea,select{margin-top:6px;display:block;border:1px solid #c5d1e4;border-radius:9px;padding:10px 12px;width:100%;background:white;color:#10264b;font-size:15px;font-weight:400;resize:vertical;outline-offset:2px}
+:focus-visible{outline:3px solid #55a0ff}::placeholder{color:#73819b}
+aside{background:#102348;color:white;position:sticky;top:18px;box-shadow:0 20px 50px -30px #001b50}
+aside small{color:#c2cfe6}#out{background:#0b1c3a;border:1px solid #324769;color:#f1f6ff;padding:17px;margin:20px 0 12px;font:15px/1.6 ui-monospace,Consolas,monospace;min-height:270px}
+#copy{color:#071f37;background:#56e5bd;border:none;padding:13px 20px}#copy:hover{background:#80f0d2}
+#status{font-size:14px;color:#96f4d7;min-height:21px;margin:10px 0}
+.tag{color:#96f4d7;font-size:12px;font-weight:700;letter-spacing:1.3px}
+#clear{border:none;background:transparent;color:#d2dff5}footer{padding:20px 2px 0}
+@media(max-width:820px){.grid{grid-template-columns:1fr}aside{position:static}header{margin:24px 0}nav{font-size:14px}}
+</style></head>
+<body><main>
+<nav><div class="brand"><svg width="35" height="35" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linejoin="round"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>Software Factory AI</div><a href="flujo-software-factory.png" target="_blank" rel="noopener">Ver el flujo de la fábrica ↗</a></nav>
+<header><div><h1>¿Qué aplicación necesitas?</h1><p>Empieza con una idea. Agrega los detalles que ya tengas claros.</p></div><button id="example">Usar ejemplo de biblioteca</button></header>
+<div class="grid"><form id="questions" autocomplete="off">
+<label>¿Qué quieres crear y para quién?<input id="idea" placeholder="Una agenda de citas para una clínica veterinaria"></label>
+<label>¿Qué debe poder hacer el usuario?<textarea id="features" rows="4" placeholder="Registrar una mascota&#10;Reservar una cita&#10;Consultar las citas del día"></textarea></label>
+<label>¿Qué regla debe respetar? <span>Opcional</span><input id="rule" placeholder="Evitar dos citas con el mismo veterinario a la misma hora"></label>
+<label>¿Cómo comprobarás que funciona? <span>Opcional</span><textarea id="accept" rows="2" placeholder="Al cancelar una cita, la hora vuelve a estar disponible."></textarea></label>
+<label>¿Qué datos o detalles visuales importan? <span>Opcional</span><input id="details" placeholder="Calendario semanal, filtro por veterinario y vista móvil"></label>
+<label>¿Cómo quieres continuar?<select id="mode"><option value="aws">Crear, probar y publicar en AWS</option><option value="ask">Primero responder preguntas en Codex</option><option value="local">Solo probar en mi equipo</option></select></label>
+</form>
+<aside><div class="tag">VISTA PREVIA</div><h2>Tu mensaje para Codex</h2>
+<textarea id="out" rows="12" aria-label="Mensaje para copiar" readonly placeholder="La solicitud aparecerá aquí cuando escribas la idea o las funcionalidades."></textarea>
+<div class="actions"><button id="copy" disabled>Copiar mensaje</button><button id="clear">Limpiar campos</button></div>
+<div id="status" role="status"></div><small id="tip"></small></aside></div>
+<footer><small>Este formulario funciona en tu equipo. Solo prepara texto. Evita datos reales, contraseñas o claves.</small></footer>
+</main>
+<script>
+const el=id=>document.getElementById(id);
+const value=id=>el(id).value.trim();
+function refresh(){
+ const mode=value("mode"), idea=value("idea"), lines=value("features").split("\n").map(x=>x.trim()).filter(Boolean);
+ const parts=["$software-factory "+(idea?"Convierte esta idea en una aplicación web.\n"+idea:"Crea una aplicación web con los siguientes requisitos.")];
+ if(lines.length)parts.push("Quiero poder\n"+lines.map(s=>"• "+s.replace(/^[•*-] +/,"")).join("\n"));
+ if(value("rule"))parts.push("Regla que debe cumplir la web\n"+value("rule"));
+ if(value("accept"))parts.push("Prueba de aceptación\n"+value("accept"));
+ if(value("details"))parts.push("Preferencias de diseño y datos\n"+value("details"));
+ parts.push(mode==="ask"?"Antes de construir, hazme hasta cinco preguntas breves, una por vez, sobre lo que falte. Sugiere una respuesta para cada una y espera mi respuesta.":"Resuelve los detalles menores y documenta los supuestos.");
+ parts.push(mode==="local"?"Usa datos ficticios. Ejecuta las pruebas solo en local y entrégame el informe. No publiques en GitHub ni en AWS.":"Usa datos ficticios. Genera especificaciones, implementa y prueba la web, crea su repositorio privado y publícala en AWS. Si funciona, devuelve solo la URL HTTPS verificada. Si falla, explica el bloqueo.");
+ el("out").value=idea||lines.length?parts.join("\n\n"):"";
+ el("copy").disabled=!el("out").value;el("status").textContent="";
+ el("tip").textContent="Pega el texto en el chat de Codex dentro del proyecto software-factory-ai. "+(mode==="local"?"La prueba se realiza sin crear recursos en AWS.":"El despliegue puede generar cargos. Se admiten dos EC2, incluidas las detenidas. Apagado a los 60 minutos por encendido.");
+}
+el("questions").addEventListener("input",refresh);
+el("questions").addEventListener("submit",e=>e.preventDefault());
+el("example").onclick=()=>{
+ el("idea").value="Una web de préstamos para el encargado de una biblioteca.";
+ el("features").value="Registrar libros con varios ejemplares\nBuscar por título y consultar disponibilidad\nPrestar y devolver ejemplares\nVer los préstamos vencidos";
+ el("rule").value="Bloquea los préstamos cuando ya no haya ejemplares disponibles.";
+ el("accept").value="Presto la última copia, verifico que no pueda volver a prestarse, la devuelvo y vuelve a estar disponible al recargar.";
+ el("details").value="Usa alias ficticios y marca los préstamos vencidos en la tabla.";refresh()
+};
+el("clear").onclick=()=>{el("questions").reset();refresh();el("idea").focus()};
+el("copy").onclick=async()=>{try{await navigator.clipboard.writeText(el("out").value);el("status").textContent="Copiado. Pégalo en Codex."}catch{el("out").select();el("status").textContent="Texto seleccionado. Usa Ctrl+C para copiar."}};
+refresh();
+</script></body></html>
