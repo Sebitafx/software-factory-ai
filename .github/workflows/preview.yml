@@ -1,0 +1,39 @@
+name: Captura Android en línea
+on:
+  workflow_dispatch:
+    inputs:
+      delivery:
+        description: Número de ejecución de la entrega firmada
+        required: true
+permissions:
+  contents: read
+  actions: read
+jobs:
+  preview:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v5
+        with:
+          name: apk
+          run-id: ${{ inputs.delivery }}
+          github-token: ${{ github.token }}
+          path: signed
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
+          log-accepted-android-sdk-licenses: false
+      - name: Abrir la misma APK y esperar el catálogo en línea
+        run: |
+          sha256sum signed/app.apk
+          ONLINE_PREVIEW=1 bash blueprint/android/emulator.sh signed/app.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vista-android
+          path: installed.png
+          retention-days: 7

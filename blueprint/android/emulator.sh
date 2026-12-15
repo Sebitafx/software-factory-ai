@@ -24,11 +24,27 @@ done
 [[ $(adb shell getprop sys.boot_completed | tr -d "\r") == 1 ]] || { tail -60 /tmp/avd.log; exit 1; }
 adb shell input keyevent 82
 if [[ $# == 1 ]]; then
+  if [[ "${ONLINE_PREVIEW:-}" == 1 ]]; then
+    adb shell wm size 1080x2340
+    adb shell wm density 400
+  fi
   adb install "$1"
   pkg=$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$1" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")
   adb shell am start -W -n "$pkg/pe.factory.mobile.MainActivity"
   sleep 5
   adb shell pidof "$pkg"
+  if [[ "${ONLINE_PREVIEW:-}" == 1 ]]; then
+    for attempt in {1..18}; do
+      adb shell uiautomator dump /sdcard/state.xml >/dev/null
+      if adb exec-out cat /sdcard/state.xml | grep -F 'En línea' > /dev/null; then
+        adb exec-out screencap -p > installed.png
+        exit 0
+      fi
+      sleep 6
+    done
+    adb exec-out screencap -p > installed.png
+    exit 1
+  fi
   adb exec-out screencap -p > installed.png
   exit 0
 fi
