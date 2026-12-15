@@ -1,10 +1,10 @@
 # Software Factory AI
 
-[Plantillas de petición y preguntas](docs/plantilla-pedido.md) · [Formulario descargable](docs/pedido.html) · [Diagrama para clase](docs/flujo-software-factory.png)
+[Plantillas de petición y preguntas](docs/plantilla-pedido.md) · [Formulario descargable](docs/pedido.html) · [Diagrama para clase](docs/flujo-software-factory.png) · [Versión vectorial editable](docs/flujo-software-factory.svg)
 
 Abre `docs/pedido.html` en tu navegador local. Escribe la idea o selecciona el ejemplo, elige cómo continuar y copia el mensaje en Codex. El formulario funciona sin conexión.
 
-![Flujo desde las funcionalidades hasta una URL verificada](docs/flujo-software-factory.png)
+[![Codex genera las specs y desarrolla la web y la app Android. Si fallan las pruebas, corrige y vuelve a probar. Cuando pasan, la fábrica firma la APK, valida el contenedor y entrega una URL HTTPS en AWS con un código QR.](docs/flujo-software-factory.png)](docs/flujo-software-factory.png)
 
 Fábrica académica de aplicaciones de gestión. Abre **esta carpeta** como proyecto en Codex. En un chat nuevo escribe, por ejemplo,
 

@@ -1,4 +1,10 @@
-# Instrucción utilizada con ImageGen
+# Diagrama de la fábrica
+
+El [diagrama actual](flujo-software-factory.png) se exporta del [SVG editable](flujo-software-factory.svg) a 3600 × 2560 px. Cada etapa se identifica con un grupo de `etapa-1` a `etapa-9`. Los iconos de [Devicon](https://github.com/devicons/devicon/tree/v2.17.0) y [Simple Icons](https://github.com/simple-icons/simple-icons/tree/13.21.0) están incluidos en el SVG.
+
+La flecha roja representa hasta tres ciclos de corrección por Codex. Si el error persiste, la entrega se detiene. Las pruebas del emulador y la instalación de la APK firmada forman parte de los controles para aplicaciones nuevas. Inventario y Reservas conservan su flujo web original.
+
+## Instrucción de la primera versión web con ImageGen
 
 Create one polished 16:9 widescreen Spanish infographic suitable for projection in a university cloud engineering class. High-end, minimalist, clear and very legible. White background, generous margins. Midnight navy text with restrained cobalt and teal accents, modern geometric sans like Inter. Top left large bold title exactly “Software Factory con IA” and subtitle “De una lista de funcionalidades a una URL en AWS”. Main diagram: exactly six sequential stations in a single visually connected serpentine path. TOP ROW left-to-right 01 → 02 → 03, then a short down arrow on the right to 04. BOTTOM ROW right-to-left 04 → 05 → 06, with 06 located bottom left. Make the arrowheads unmistakable and pointing in the reading direction. Arrange numbered stations in aligned columns with clear visual hierarchy, prominent genuine brand logos in their familiar colors and consistent size above the text at each station, crisp thin lines joining them. Use the following exact labels, each with its one smaller secondary line. Do not render the designer notes in parentheses.
 01 “Funcionalidades” / “Codex” (black OpenAI knot and an elegant chat bubble with three checklist items)
