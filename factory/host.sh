@@ -90,4 +90,14 @@ if [ "$mode" = deploy ]; then
 else
   docker start sf
 fi
-curl --retry 15 --retry-delay 1 --retry-connrefused -fsS http://127.0.0.1:8000/health
+for attempt in {1..60}; do
+  if curl --max-time 3 -fsS http://127.0.0.1:8000/health 2>/dev/null; then
+    exit 0
+  fi
+  if [ "$(docker inspect -f '{{.State.Running}}' sf)" != true ]; then break; fi
+  sleep 2
+done
+echo 'El servicio no alcanzó el estado saludable' >&2
+docker inspect -f '{{.State.Status}} exit={{.State.ExitCode}}' sf >&2
+if [ "$mode" = deploy ]; then rollback; fi
+exit 1

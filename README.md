@@ -8,6 +8,8 @@ La skill local `$software-factory` interpreta el pedido. Si se abrió la carpeta
 
 ## Para la clase
 
+Hay dos ejemplos listos. **Inventario** gestiona existencias, mínimos y movimientos. **Reservas** gestiona turnos de estudio con prevención de conflictos, zona horaria de Lima y cancelaciones. Reservas solo se ha probado en local. Para el reto puedes pedir una app completamente distinta.
+
 1. Prueba **«Enciende inventario»** con varios minutos de anticipación y abre el enlace nuevo. La IP cambia al volver a encender y se renueva HTTPS. Un enlace histórico puede pertenecer después a otra máquina.
 2. Escribe una lista de funcionalidades distinta. Revisa la ejecución en [Actions](https://github.com/Sebitafx/software-factory-ai/actions/workflows/factory.yml). Cada aplicación ocupa una de las dos plazas, incluso apagada.
 3. Abre `reports/<número de ejecución>/index.html` para defender los requisitos, tiempos, pruebas de navegador, versión, EC2 y resultado HTTPS. Las capturas son de ese momento. El código y los informes permanecen aunque se apague EC2.

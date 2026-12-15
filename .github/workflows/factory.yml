@@ -123,11 +123,9 @@ jobs:
           if [[ "$OP" == deploy ]]; then
             docker load -i /tmp/tested/tested.tar.gz
             aws ecr get-login-password | docker login --username AWS --password-stdin "${ECR_URL%/*}"
-            tag="$APP-$GITHUB_SHA"
-            if ! aws ecr describe-images --repository-name sf-demo --image-ids imageTag="$tag" >/dev/null 2>&1; then
-              docker tag "factory-$APP:local" "$ECR_URL:$tag"
-              docker push "$ECR_URL:$tag"
-            fi
+            tag="$APP-$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+            docker tag "factory-$APP:local" "$ECR_URL:$tag"
+            docker push "$ECR_URL:$tag"
             digest=$(aws ecr describe-images --repository-name sf-demo --image-ids imageTag="$tag" --query 'imageDetails[0].imageDigest' --output text)
             image="$ECR_URL@$digest"
           fi

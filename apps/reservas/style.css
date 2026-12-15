@@ -1,0 +1,68 @@
+@import "tailwindcss";
+body {
+  background: #f6f5ef;
+  color: #21223a;
+  font-family: system-ui, sans-serif;
+}
+header strong {
+  font-size: 21px;
+}
+.logo {
+  display: grid;
+  place-items: center;
+  background: #453bae;
+  color: white;
+  border-radius: 50% 50% 50% 6px;
+  width: 36px;
+  height: 36px;
+}
+h1,
+h2 {
+  font-family: Georgia, serif;
+}
+h2 {
+  font-size: 26px;
+}
+label {
+  font-size: 14px;
+  font-weight: 600;
+}
+input,
+select {
+  display: block;
+  font: 400 16px system-ui;
+  width: 100%;
+  padding: 10px 12px;
+  background: #fff;
+  border: 1px solid #dad8de;
+  border-radius: 10px;
+  margin-top: 6px;
+}
+.card {
+  padding: 26px;
+  border: 1px solid #e5e2da;
+  border-radius: 18px;
+  background: #fff;
+}
+button {
+  background: #453bae;
+  color: white;
+  border-radius: 10px;
+  padding: 12px;
+  cursor: pointer;
+  font-weight: 600;
+}
+button:disabled {
+  opacity: 0.6;
+}
+article button {
+  background: #f3f2fc;
+  color: #453bae;
+  font-size: 14px;
+}
+button:hover {
+  filter: brightness(0.95);
+}
+small {
+  color: #555668;
+}
