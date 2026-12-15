@@ -1,5 +1,7 @@
 #!/bin/bash
-set -euo pipefail
+set -Eeuo pipefail
+trap 'echo "Falló la instalación en la línea $LINENO" >&2' ERR
+export HOME=/root
 export DEBIAN_FRONTEND=noninteractive
 ip=$1
 image=$2
@@ -31,8 +33,7 @@ if [ ! -e /opt/sf-ready ]; then
   apt-get -o DPkg::Lock::Timeout=180 install -y --no-install-recommends docker.io nginx amazon-ecr-credential-helper snapd curl
   systemctl enable --now docker nginx snapd.socket
   if ! [ -x /snap/bin/certbot ]; then snap install certbot --classic; fi
-  /snap/bin/certbot --help all > /tmp/sf-certbot-options
-  grep -q -- '--ip-address' /tmp/sf-certbot-options
+  /snap/bin/certbot --version
   mkdir -p /root/.docker /var/www/challenge /opt/sf-data
   chown 10001:10001 /opt/sf-data
   echo '{"credsStore":"ecr-login"}' > /root/.docker/config.json
@@ -54,7 +55,7 @@ limit_req_zone $binary_remote_addr zone=demo:2m rate=10r/s;
 server {
   listen 80 default_server;
   location /.well-known/acme-challenge/ { root /var/www/challenge; }
-  location / { return 301 https://$server_addr$request_uri; }
+  location / { return 301 https://__PUBLIC_IP__$request_uri; }
 }
 server {
   listen 443 ssl default_server;
@@ -71,7 +72,7 @@ server {
   }
 }
 HTTPS
-  sed -i "s/\\\$server_addr/$ip/" "$site"
+  sed -i "s/__PUBLIC_IP__/$ip/" "$site"
   nginx -t && systemctl reload nginx
   echo "$ip" >/opt/sf-ip
 else
@@ -84,7 +85,7 @@ if [ "$mode" = deploy ]; then
     docker stop sf
     docker rename sf sf-old
   fi
-  trap rollback ERR
+  trap 'echo "Falló la activación en la línea $LINENO" >&2; rollback' ERR
   docker run -d --name sf --restart unless-stopped --memory 420m --pids-limit 120 --read-only --tmpfs /tmp:rw,noexec,size=32m --cap-drop ALL --security-opt=no-new-privileges -v /opt/sf-data:/data -e "RELEASE=$release" -p 127.0.0.1:8000:8000 "$image"
 else
   docker start sf

@@ -17,6 +17,8 @@ def report(app):
         return json.loads(f.read_text(encoding="utf-8")) if f.is_file() else default
 
     result = read("result.json", {"status": "Sin resultado verificable"})
+    if result.get("app", app) != app:
+        raise ValueError("Las evidencias corresponden a otra aplicación")
     status = os.getenv("JOB_STATUS", "local")
     if status in ("failure", "cancelled"):
         result = {"status": status, "stage": "Consultar el registro de Actions"}

@@ -11,6 +11,21 @@ from factory.check import REPORT, browser, directory, record, verify
 
 def qa(app):
     path = directory(app)
+    REPORT.mkdir(parents=True, exist_ok=True)
+    for file in ("screen.png", "cloud.png", "coverage.json", "qa.json", "index.html"):
+        (REPORT / file).unlink(missing_ok=True)
+    record("result.json", {"app": app, "status": "QA incompleto"})
+    try:
+        validate(app, path)
+    except Exception as exc:
+        record(
+            "result.json",
+            {"app": app, "status": "QA fallido", "error": type(exc).__name__},
+        )
+        raise
+
+
+def validate(app, path):
     if not path.is_dir():
         raise ValueError("Aplicación ausente")
     for name in ("spec", "plan", "tasks"):

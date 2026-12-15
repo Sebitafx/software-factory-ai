@@ -1,0 +1,3 @@
+interface:
+  display_name: "Software Factory"
+  short_description: "Genera, prueba y publica aplicaciones en AWS"
