@@ -83,10 +83,19 @@ def validate(app, path):
             "--cov-report=term",
             "--cov-report=json:" + str(REPORT / "coverage.json"),
         )
-    run("Vitest", npm, "test")
-    run("TypeScript y Vite", npm, "run", "build")
+    run(
+        "Dependencias de la aplicación",
+        npm,
+        "--prefix",
+        path,
+        "ci",
+        "--no-audit",
+        "--no-fund",
+    )
+    run("Vitest", npm, "--prefix", path, "test")
+    run("TypeScript y Vite", npm, "--prefix", path, "run", "build")
     tag = "factory-" + app + ":local"
-    run("Imagen Docker", "docker", "build", "--build-arg", "APP=" + app, "-t", tag, ".")
+    run("Imagen Docker", "docker", "build", "-t", tag, path)
     start = time.monotonic()
     cid = subprocess.check_output(
         [

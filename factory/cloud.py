@@ -211,7 +211,7 @@ def execute(app, action, image):
         image,
     ):
         raise ValueError("Digest ECR inválido")
-    release = os.environ["GITHUB_SHA"]
+    release = os.environ.get("APP_SHA") or os.environ["GITHUB_SHA"]
     if not re.fullmatch("[0-9a-f]{40}", release):
         raise ValueError("SHA inválido")
     guard()

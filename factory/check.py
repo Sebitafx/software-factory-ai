@@ -50,7 +50,12 @@ def browser(app, url, public=False):
                 page.goto(url, wait_until="networkidle", timeout=30000)
             if not call.value.ok:
                 raise RuntimeError("API inaccesible")
-            runpy.run_path(str(directory(app) / "browser.py"))["check"](page, public)
+            if public:
+                # El trabajo con OIDC nunca importa código Python del repositorio hijo.
+                if not page.locator("#root").inner_text(timeout=10000).strip():
+                    raise RuntimeError("Interfaz pública vacía")
+            else:
+                runpy.run_path(str(directory(app) / "browser.py"))["check"](page, False)
             if errors:
                 raise RuntimeError(str(errors))
             page.screenshot(

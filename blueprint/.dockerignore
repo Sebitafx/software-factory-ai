@@ -1,0 +1,11 @@
+**
+!package*.json
+!tsconfig.json
+!vite.config.js
+!runtime.txt
+!backend/
+!backend/*.py
+!*.ts
+!*.tsx
+!index.html
+!*.css

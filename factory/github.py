@@ -87,6 +87,62 @@ def connect(create):
     return repo
 
 
+def delivery(app):
+    from factory.check import directory
+    from factory.package import bundle
+    from factory.projects import MARKER, git
+
+    path = directory(app)
+    if (
+        not (path / ".git").is_dir()
+        or git(path, "status", "--porcelain")
+        or git(path, "branch", "--show-current") != "main"
+    ):
+        raise SystemExit(
+            "La aplicación debe estar en su propio main con los cambios confirmados."
+        )
+    repo_path = f"/repos/{OWNER}/app-{app}"
+    repo = api(repo_path)
+    if not repo["private"] or repo["description"] != MARKER + app:
+        raise SystemExit("Repositorio ajeno a la fábrica.")
+    revision = git(path, "rev-parse", "HEAD")
+    if api(repo_path + "/commits/main")["sha"] != revision:
+        raise SystemExit("Publica el commit de la app antes de continuar.")
+    payload, digest = bundle(app, revision)
+    tag = "sf-packages-v1"
+    try:
+        release = api(REPO + "/releases/tags/" + tag)
+    except urllib.error.HTTPError as err:
+        if err.code != 404:
+            raise
+        release = api(
+            REPO + "/releases",
+            {
+                "tag_name": tag,
+                "name": "Paquetes privados para CI",
+                "prerelease": True,
+                "make_latest": "false",
+            },
+        )
+    filename = f"{app}-{revision}-{digest[:16]}.zip"
+    asset = next((a for a in release["assets"] if a["name"] == filename), None)
+    if asset is None:
+        url = f"https://uploads.github.com{REPO}/releases/{release['id']}/assets?name={filename}"
+        req = urllib.request.Request(
+            url, data=payload, headers={"Content-Type": "application/zip"}
+        )
+        req.add_unredirected_header("Authorization", "Bearer " + token)
+        with urllib.request.urlopen(req, timeout=90) as response:
+            asset = json.load(response)
+    if (
+        asset["state"] != "uploaded"
+        or asset["size"] != len(payload)
+        or asset.get("digest") not in (None, "sha256:" + digest)
+    ):
+        raise SystemExit("El paquete registrado no coincide.")
+    return {"asset": str(asset["id"]), "revision": revision, "checksum": digest}
+
+
 def dispatch(app, action):
     import uuid
 
@@ -106,6 +162,7 @@ def follow(trace=None, app=None, action=None, run_id=None):
                     "operation": action,
                     "trace": trace,
                     "confirm": app if action == "delete" else "",
+                    **(delivery(app) if action in ("deploy", "qa") else {}),
                 },
             },
         )

@@ -1,0 +1,45 @@
+name: QA de aplicación
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Dependencias
+        run: |
+          pip install -q -r requirements.txt
+          npm ci --no-audit --no-fund
+          python -m playwright install chromium --only-shell
+      - name: Validar reglas y compilar
+        run: |
+          ruff check backend *.py
+          python -m pytest test_api.py --cov=backend --cov-report=term --cov-report=xml --cov-fail-under=80
+          npm test
+          npm run build
+      - name: Verificar el contenedor con Chromium
+        run: |
+          docker build -t classroom:test .
+          docker run -d --name demo --cap-drop ALL -p 127.0.0.1:8080:8000 classroom:test
+          curl --retry 15 --retry-all-errors --retry-delay 1 -fsS http://127.0.0.1:8080/health
+          python smoke.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pruebas
+          path: |
+            coverage.xml
+            screen.png
+            specs/
+          retention-days: 7

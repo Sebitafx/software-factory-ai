@@ -1,5 +1,9 @@
 # Software Factory AI
 
+[Plantillas de petición y preguntas](docs/plantilla-pedido.md) · [Diagrama para clase](docs/flujo-software-factory.png)
+
+![Flujo desde las funcionalidades hasta una URL verificada](docs/flujo-software-factory.png)
+
 Fábrica académica de aplicaciones de gestión. Abre **esta carpeta** como proyecto en Codex. En un chat nuevo escribe, por ejemplo,
 
 > Necesito una web de préstamos de libros. Registra libros con varias copias, presta y devuelve ejemplares, impide prestar sin disponibilidad y muestra préstamos vencidos. Usa datos ficticios.
@@ -8,7 +12,7 @@ La skill local `$software-factory` interpreta el pedido. Si se abrió la carpeta
 
 ## Para la clase
 
-Hay dos ejemplos listos. **Inventario** gestiona existencias, mínimos y movimientos. **Reservas** gestiona turnos de estudio con prevención de conflictos, zona horaria de Lima y cancelaciones. Reservas solo se ha probado en local. Para el reto puedes pedir una app completamente distinta.
+Hay dos repositorios privados independientes. [Inventario](https://github.com/Sebitafx/app-inventario) gestiona existencias, mínimos y movimientos. [Reservas](https://github.com/Sebitafx/app-reservas) gestiona turnos de estudio con prevención de conflictos, zona horaria de Lima y cancelaciones. Cada uno incluye su propio historial, CI, documentación, Dockerfile y dependencias. Las copias locales de apps/ se excluyen del Git central.
 
 1. Prueba **«Enciende inventario»** con varios minutos de anticipación y abre el enlace nuevo. La IP cambia al volver a encender y se renueva HTTPS. Un enlace histórico puede pertenecer después a otra máquina.
 2. Escribe una lista de funcionalidades distinta. Revisa la ejecución en [Actions](https://github.com/Sebitafx/software-factory-ai/actions/workflows/factory.yml). Cada aplicación ocupa una de las dos plazas, incluso apagada.
@@ -35,7 +39,7 @@ En este equipo las dependencias ya están preparadas. Para un clon nuevo en Wind
 uv venv --python 3.13
 uv pip install -r requirements.txt
 .venv/Scripts/python -m playwright install chromium --only-shell
-npm.cmd ci
+python -m factory.projects clone inventario
 .venv/Scripts/python -m factory.qa inventario
 .venv/Scripts/python -m factory.report inventario
 ```
@@ -50,7 +54,14 @@ python -m factory.github stop inventario
 
 Si se pierde internet o el equipo se suspende durante la demostración, la ejecución remota sigue en GitHub. Revisa Actions y usa `python -m factory.github recover 49620535302` con el número de la ejecución correspondiente. Solo descarga su informe. Para comprobar una dirección histórica pide primero el estado y vuelve a verificar la app activa.
 
-`python -m factory.github deploy <id>` publica la versión de main en GitHub. El cliente usa Git Credential Manager o GH_TOKEN con permisos para el repositorio privado y Actions. Las operaciones están serializadas. `python -m factory.new <id>` solo prepara una copia editable del ejemplo y las plantillas. La implementación de los requisitos la realiza Codex antes de publicar. Cada app mantiene su backend, frontend, pruebas y especificaciones. No incluyas contraseñas en el prompt ni en el repositorio.
+Ejecuta clone solo si la aplicación falta en tu equipo. El cliente usa Git Credential Manager o GH_TOKEN con permisos sobre los repositorios privados y Actions. No incluyas contraseñas en el prompt ni en el repositorio.
+
+## Una aplicación por repositorio
+
+1. `python -m factory.new <id>` inicia Git en apps/<id> y prepara la plantilla independiente más los documentos de Spec Kit. Codex escribe las funciones y pruebas. Para cambios usa la carpeta existente.
+2. Tras pasar QA, confirma los cambios con Git dentro de la aplicación. `python -m factory.projects publish <id>` crea o actualiza el repositorio privado Sebitafx/app-<id>. El cliente comprueba propietario, privacidad, descripción de gestión, origen y versión remota. Conserva la descripción automática del repositorio.
+3. Verifica el CI propio de la app. Desde la raíz, `python -m factory.github qa <id>` repite QA central o `python -m factory.github deploy <id>` ejecuta QA y publica. El cliente empaqueta el commit confirmado de main en la versión preliminar privada sf-packages-v1. Los ZIP permanecen en Releases, fuera del historial principal. El trabajo de QA verifica nombre, commit y SHA-256 antes de extraerlos. El trabajo de nube solo recibe la imagen y evidencias, sin importar código Python de la app.
+4. Las operaciones de nube se serializan. Los repositorios hijos carecen de acceso a AWS. La fábrica conserva las especificaciones en los informes. Las copias históricas de las apps anteriores a la migración se conservan en los commits antiguos del proyecto central.
 
 ## Administración inicial
 

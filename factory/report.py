@@ -27,7 +27,7 @@ def report(app):
         read("coverage.json", {}).get("totals", {}).get("percent_covered_display")
     )
     run = os.getenv("GITHUB_RUN_ID", "local")
-    sha = os.getenv("GITHUB_SHA", "local")
+    sha = os.getenv("APP_SHA") or os.getenv("GITHUB_SHA", "local")
     out = [
         """<!doctype html><html lang=es><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>Informe de ejecución</title>
 <style>body{margin:auto;padding:4vw;max-width:1000px;background:#f1f5f6;font:16px/1.6 system-ui;color:#19363b}header{background:#103a40;color:white;padding:32px;border-radius:20px}h1{font-size:36px;margin:8px 0}small{letter-spacing:1px}pre,section,details{background:white;white-space:pre-wrap;overflow-wrap:anywhere;padding:20px;margin:12px 0;border-radius:12px}summary{cursor:pointer}img{width:100%;border-radius:16px}span{float:right}b{color:#08765f}</style>""",
@@ -46,6 +46,8 @@ def report(app):
     )
     for name in ["spec", "plan", "tasks"]:
         src = directory(app) / "specs" / (name + ".md")
+        if not src.exists():
+            src = REPORT / "specs" / (name + ".md")
         if src.exists():
             out.append(
                 f"<details><summary>{name}.md</summary>{esc(src.read_text(encoding='utf-8'))}</details>"

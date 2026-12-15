@@ -17,6 +17,15 @@ on:
         default: manual
       confirm:
         description: Solo para eliminar, repetir aquí el identificador
+      revision:
+        description: SHA de la aplicación en main
+        required: false
+      asset:
+        description: Paquete privado de la fábrica para QA o despliegue
+        required: false
+      checksum:
+        description: SHA-256 del paquete
+        required: false
 concurrency:
   group: sf-resources
   queue: max
@@ -32,6 +41,8 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
+    outputs:
+      revision: ${{ steps.source.outputs.revision }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -42,6 +53,27 @@ jobs:
         run: |
           [[ "$APP" =~ ^[a-z][a-z0-9-]{0,30}$ ]] || exit 1
           [[ "$OP" != delete || "$CONFIRM" == "$APP" ]] || exit 1
+      - name: Verificar y extraer el paquete privado de la aplicación
+        id: source
+        if: inputs.operation == 'deploy' || inputs.operation == 'qa'
+        env:
+          REVISION: ${{ inputs.revision }}
+          ASSET: ${{ inputs.asset }}
+          CHECKSUM: ${{ inputs.checksum }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$REVISION" =~ ^[a-f0-9]{40}$ && "$ASSET" =~ ^[0-9]+$ && "$CHECKSUM" =~ ^[0-9a-f]{64}$ ]] || exit 1
+          gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$ASSET" > "$RUNNER_TEMP/app.zip"
+          unset GH_TOKEN
+          python3 -m factory.package "$APP" "$REVISION" "$CHECKSUM" "$RUNNER_TEMP/app.zip"
+          echo "revision=$REVISION" >> "$GITHUB_OUTPUT"
+          echo "APP_SHA=$REVISION" >> "$GITHUB_ENV"
+          mkdir -p reports/current/specs
+          for doc in spec plan tasks; do
+            file="apps/$APP/specs/$doc.md"
+            [[ -f "$file" && ! -L "$file" ]] || exit 1
+            cp "$file" reports/current/specs/
+          done
       - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
@@ -50,12 +82,12 @@ jobs:
         with:
           node-version: '24'
           cache: npm
+          cache-dependency-path: apps/${{ inputs.app }}/package-lock.json
       - name: Probar software y contenedor
         if: inputs.operation == 'deploy' || inputs.operation == 'qa'
         run: |
           pip install -q -r requirements.txt
           python -m playwright install chromium --only-shell
-          npm ci --no-audit --no-fund
           python -m factory.qa "$APP"
           docker save "factory-$APP:local" | gzip > /tmp/tested.tar.gz
       - uses: actions/upload-artifact@v4
@@ -83,6 +115,7 @@ jobs:
       id-token: write
       contents: read
     env:
+      APP_SHA: ${{ needs.qa.outputs.revision }}
       ECR_URL: ${{ vars.ECR_URL }}
       INSTANCE_PROFILE: ${{ vars.INSTANCE_PROFILE }}
       SECURITY_GROUP: ${{ vars.SECURITY_GROUP }}
@@ -123,7 +156,7 @@ jobs:
           if [[ "$OP" == deploy ]]; then
             docker load -i /tmp/tested/tested.tar.gz
             aws ecr get-login-password | docker login --username AWS --password-stdin "${ECR_URL%/*}"
-            tag="$APP-$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+            tag="$APP-$APP_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
             docker tag "factory-$APP:local" "$ECR_URL:$tag"
             docker push "$ECR_URL:$tag"
             digest=$(aws ecr describe-images --repository-name sf-demo --image-ids imageTag="$tag" --query 'imageDetails[0].imageDigest' --output text)
