@@ -28,8 +28,9 @@ jobs:
       - run: |
           pip install -q -r runtime.txt
           sdkmanager "platforms;android-35" "build-tools;35.0.0" >/dev/null
-          gradle -p android lintDebug testDebugUnitTest assembleRelease assembleDebugAndroidTest
-          bash android/emulator.sh
+          gradle --no-daemon -p android lintDebug testDebugUnitTest assembleRelease assembleDebug assembleDebugAndroidTest
+      - name: Pruebas instrumentadas en Android 14
+        run: bash android/emulator.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:

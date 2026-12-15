@@ -60,7 +60,16 @@ def validate(app, path):
     py = sys.executable
     npm = shutil.which("npm.cmd" if os.name == "nt" else "npm")
     run(
-        "Ruff", py, "-m", "ruff", "check", "factory", "infra/watchdog.py", path, "tests"
+        "Ruff",
+        py,
+        "-m",
+        "ruff",
+        "check",
+        "factory",
+        "infra/watchdog.py",
+        "infra/discovery.py",
+        path,
+        "tests",
     )
     Path(".local").mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=".local") as tmp:

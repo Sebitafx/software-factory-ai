@@ -84,8 +84,12 @@ jobs:
           cd "apps/$APP"
           pip install -q -r runtime.txt
           sdkmanager "platforms;android-35" "build-tools;35.0.0" >/dev/null
-          gradle -p android lintDebug testDebugUnitTest assembleRelease assembleDebugAndroidTest
+          gradle --no-daemon -p android lintDebug testDebugUnitTest assembleRelease assembleDebug assembleDebugAndroidTest
+      - name: Probar con el backend temporal
+        run: |
+          cd "apps/$APP"
           bash android/emulator.sh
+          cp /tmp/results.txt android/build/reports/instrumentation.txt
           cp android/build/outputs/apk/release/*-unsigned.apk "$RUNNER_TEMP/unsigned.apk"
       - uses: actions/upload-artifact@v4
         if: always()
@@ -116,11 +120,16 @@ jobs:
           [[ "$APP" =~ ^[a-z][a-z0-9-]{0,30}$ ]] || exit 1
           echo "name=ANDROID_$(echo "$APP" | tr 'a-z-' 'A-Z_')" >> "$GITHUB_OUTPUT"
           echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
+      - name: Asegurar herramientas de firma
+        run: |
+          if [[ ! -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;35.0.0"
+          fi
       - name: Comprobar identidad y alinear
         run: |
           pkg=$(aapt dump badging unsigned.apk | sed -n "s/^package: name='\([^']*\)'.*/\1/p")
           [[ "$pkg" == "pe.factory.${APP//-/_}" ]]
-          zipalign -f -p 4 unsigned.apk aligned.apk
+          zipalign -f -P 16 4 unsigned.apk aligned.apk
       - id: sign
         name: Firmar sin ejecutar código del repositorio hijo
         env:
