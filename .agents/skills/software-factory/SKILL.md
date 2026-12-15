@@ -20,6 +20,8 @@ Si el usuario pide ayuda para definir la idea, usa docs/plantilla-pedido.md y pr
 
 ## Operar
 
+Para listar aplicaciones combina `python -m factory.projects list` (repositorios privados y copias locales) con `python -m factory.github list` (instancias). Relaciona por identificador y distingue «sin instancia», «detenida» y «encendida». Si solo te piden los repositorios, basta el primer comando. Un repositorio nuevo puede tardar en aparecer en el índice de GitHub.
+
 Si se interrumpe la conexión local, recupera el informe de la ejecución original con `python -m factory.github recover <número-de-ejecución>`. No repitas el envío por un error de lectura. Una URL de un informe histórico solo es válida tras verificar que la instancia conserva esa IP y que el certificado y la versión siguen correspondiendo a la aplicación.
 
 Ejecuta `python -m factory.github list`, o sustituye list por `start <id>` o `stop <id>` según la petición. Cada encendido permite 60 minutos, con IP potencialmente distinta. Un despliegue en caliente no reinicia ese plazo. Una máquina detenida conserva el disco y ocupa uno de los dos cupos. Para eliminar pide confirmación explícita de la pérdida de datos y solo entonces usa `delete <id> --confirm <id>`. No reutilices un identificador de aplicación ajeno.

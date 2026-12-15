@@ -49,10 +49,13 @@ python -m factory.projects clone inventario
 Para ver una demo solo local tras pasar QA ejecuta `docker run --rm -p 127.0.0.1:8080:8000 -v sf-local:/data factory-inventario:local` y visita http://127.0.0.1:8080. Detén el proceso con Ctrl+C.
 
 ```powershell
+python -m factory.projects list
 python -m factory.github list
 python -m factory.github start inventario
 python -m factory.github stop inventario
 ```
+
+El primer listado muestra los repositorios privados de las aplicaciones y si ya tienes una copia local. El segundo consulta qué instancias existen en AWS. Una aplicación puede tener repositorio y pruebas completas sin ocupar un cupo de EC2.
 
 Si se pierde internet o el equipo se suspende durante la demostración, la ejecución remota sigue en GitHub. Revisa Actions y usa `python -m factory.github recover 49620535302` con el número de la ejecución correspondiente. Solo descarga su informe. Para comprobar una dirección histórica pide primero el estado y vuelve a verificar la app activa.
 

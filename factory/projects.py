@@ -1,6 +1,8 @@
 """Registro idempotente de una aplicación privada sin compartir credenciales de AWS."""
 
 import argparse
+import json
+import re
 import subprocess
 import urllib.error
 
@@ -21,6 +23,39 @@ def lookup(path):
 
 def git(path, *args):
     return subprocess.check_output(["git", "-C", str(path), *args], text=True).strip()
+
+
+def catalog():
+    """Solo incluye proyectos privados con la marca de creación de la fábrica."""
+    page = 1
+    items = []
+    while True:
+        results = gh.api(
+            f"/search/repositories?q=user:{gh.OWNER}+app-+in:name+is:private&per_page=100&page={page}"
+        )
+        if results.get("incomplete_results"):
+            raise RuntimeError("GitHub no terminó la búsqueda, vuelve a consultar.")
+        for repo in results["items"]:
+            name = repo["name"]
+            if not re.fullmatch("app-[a-z][a-z0-9-]{0,30}", name):
+                continue
+            app = name[4:]
+            if (
+                not repo["private"]
+                or repo["full_name"] != gh.OWNER + "/" + name
+                or repo["description"] != MARKER + app
+            ):
+                continue
+            items.append(
+                {
+                    "app": app,
+                    "github": repo["html_url"],
+                    "local": (directory(app) / ".git").is_dir(),
+                }
+            )
+        if page * 100 >= results["total_count"]:
+            return sorted(items, key=lambda item: item["app"])
+        page += 1
 
 
 def register(app):
@@ -78,8 +113,13 @@ def clone(app):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=["publish", "clone"])
-    parser.add_argument("app")
+    parser.add_argument("action", choices=["publish", "clone", "list"])
+    parser.add_argument("app", nargs="?")
     args = parser.parse_args()
+    if args.action != "list" and not args.app:
+        parser.error("Indica el identificador de la aplicación.")
     gh.connect(False)
-    (register if args.action == "publish" else clone)(args.app)
+    if args.action == "list":
+        print(json.dumps(catalog(), indent=2))
+    else:
+        (register if args.action == "publish" else clone)(args.app)
