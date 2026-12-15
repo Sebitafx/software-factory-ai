@@ -21,3 +21,14 @@ reports/
 *.log
 coverage.xml
 screen.png
+*.dpapi
+*.jks
+*.keystore
+*.p12
+*.apk
+*.aab
+.gradle/
+.kotlin/
+.idea/
+local.properties
+android/build/

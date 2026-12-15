@@ -12,6 +12,8 @@ from factory.check import REPORT, browser, directory, record, verify
 def qa(app):
     path = directory(app)
     REPORT.mkdir(parents=True, exist_ok=True)
+    if not os.getenv("APK_SHA"):
+        (REPORT / "android.png").unlink(missing_ok=True)
     for file in ("screen.png", "cloud.png", "coverage.json", "qa.json", "index.html"):
         (REPORT / file).unlink(missing_ok=True)
     record("result.json", {"app": app, "status": "QA incompleto"})
@@ -32,6 +34,9 @@ def validate(app, path):
         content = (path / "specs" / (name + ".md")).read_text(encoding="utf-8")
         if len(content) < 60 or "[FEATURE NAME]" in content or "$ARGUMENTS" in content:
             raise ValueError("Especificación incompleta")
+    from factory import mobile
+
+    mobile.validate_sources(app)
     os.environ["APP"] = app
     REPORT.mkdir(parents=True, exist_ok=True)
     steps = []
@@ -117,6 +122,9 @@ def validate(app, path):
         ).strip()
         url = "http://" + endpoint
         verify(url, "local")
+        digest = os.getenv("APK_SHA")
+        if digest:
+            mobile.verify_delivery(app, url, digest)
         browser(app, url)
         steps.append(
             {
@@ -126,7 +134,16 @@ def validate(app, path):
             }
         )
         record("qa.json", steps)
-        record("result.json", {"status": "QA correcto", "app": app, "image": tag})
+        status = {"status": "QA correcto", "app": app, "image": tag}
+        if mobile.enabled(app):
+            status["android"] = (
+                "APK firmada verificada"
+                if digest
+                else "Pruebas instrumentadas aprobadas"
+                if os.getenv("GITHUB_ACTIONS")
+                else "Pendiente de CI en emulador"
+            )
+        record("result.json", status)
     finally:
         subprocess.run(["docker", "stop", "-t", "3", cid], check=True)
 

@@ -54,6 +54,7 @@ def report(app):
             )
     for file, title in [
         ("screen.png", "Prueba aislada"),
+        ("android.png", "Inicio de la APK firmada"),
         ("cloud.png", "Comprobación HTTPS"),
     ]:
         if (REPORT / file).exists():

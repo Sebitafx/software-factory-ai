@@ -57,7 +57,19 @@ def inspect_package(raw, app, revision, digest, extract=False):
                 p.lower().startswith(".env")
                 or p.lower() in (".git", ".aws", ".local", "node_modules")
                 or p.lower().endswith(
-                    (".pem", ".key", ".tfstate", ".sqlite", ".sqlite3")
+                    (
+                        ".pem",
+                        ".key",
+                        ".dpapi",
+                        ".jks",
+                        ".keystore",
+                        ".p12",
+                        ".apk",
+                        ".aab",
+                        ".tfstate",
+                        ".sqlite",
+                        ".sqlite3",
+                    )
                 )
                 for p in parts
             ):

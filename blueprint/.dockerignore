@@ -9,3 +9,7 @@
 !*.tsx
 !index.html
 !*.css
+
+!delivery/
+!delivery/app.apk
+!delivery/README.txt

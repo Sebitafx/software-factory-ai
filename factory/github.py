@@ -87,7 +87,7 @@ def connect(create):
     return repo
 
 
-def delivery(app):
+def delivery(app, deploy=False):
     from factory.check import directory
     from factory.package import bundle
     from factory.projects import MARKER, git
@@ -108,6 +108,28 @@ def delivery(app):
     revision = git(path, "rev-parse", "HEAD")
     if api(repo_path + "/commits/main")["sha"] != revision:
         raise SystemExit("Publica el commit de la app antes de continuar.")
+    from factory.mobile import directory_url, enabled, validate_sources
+
+    validate_sources(app)
+    if enabled(app) and deploy:
+        from factory.signing import provision
+
+        directory_url(api(REPO + "/actions/variables/DISCOVERY_URL")["value"])
+        runs = api(repo_path + "/actions/runs?event=push&head_sha=" + revision)[
+            "workflow_runs"
+        ]
+        for workflow in (".github/workflows/qa.yml", ".github/workflows/android.yml"):
+            latest = next(
+                (
+                    run
+                    for run in runs
+                    if run["path"] == workflow and run["head_branch"] == "main"
+                ),
+                None,
+            )
+            if not latest or latest["conclusion"] != "success":
+                raise SystemExit("CI pendiente o fallido en " + workflow)
+        provision(app)
     payload, digest = bundle(app, revision)
     tag = "sf-packages-v1"
     try:
@@ -162,12 +184,16 @@ def follow(trace=None, app=None, action=None, run_id=None):
                     "operation": action,
                     "trace": trace,
                     "confirm": app if action == "delete" else "",
-                    **(delivery(app) if action in ("deploy", "qa") else {}),
+                    **(
+                        delivery(app, action == "deploy")
+                        if action in ("deploy", "qa")
+                        else {}
+                    ),
                 },
             },
         )
     run = {"id": run_id} if run_id is not None else None
-    for attempt in range(310):
+    for attempt in range(660):
         if attempt:
             time.sleep(8)
         if run:
@@ -196,6 +222,7 @@ def follow(trace=None, app=None, action=None, run_id=None):
                         "result.json",
                         "screen.png",
                         "cloud.png",
+                        "android.png",
                         "qa.json",
                     ):
                         if file in z.namelist():
@@ -251,6 +278,7 @@ if __name__ == "__main__":
                 "SUBNET_ID",
                 "ECR_URL",
                 "WATCHDOG",
+                "DISCOVERY_URL",
             }:
                 raise SystemExit(key)
             endpoint = REPO + "/actions/variables"

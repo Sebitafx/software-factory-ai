@@ -37,11 +37,123 @@ env:
   AWS_REGION: us-east-1
   PYTHONUTF8: '1'
 jobs:
-  qa:
-    if: github.ref == 'refs/heads/main'
+  native:
+    if: github.ref == 'refs/heads/main' && (inputs.operation == 'qa' || inputs.operation == 'deploy') && inputs.app != 'inventario' && inputs.app != 'reservas'
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Extraer la misma revisión validada
+        env:
+          REVISION: ${{ inputs.revision }}
+          ASSET: ${{ inputs.asset }}
+          CHECKSUM: ${{ inputs.checksum }}
+          GH_TOKEN: ${{ github.token }}
+          DISCOVERY_URL: ${{ vars.DISCOVERY_URL }}
+        run: |
+          [[ "$APP" =~ ^[a-z][a-z0-9-]{0,30}$ && "$REVISION" =~ ^[a-f0-9]{40}$ && "$ASSET" =~ ^[0-9]+$ && "$CHECKSUM" =~ ^[0-9a-f]{64}$ ]] || exit 1
+          if [[ "$OP" == deploy ]]; then
+            python3 -c 'import os; from factory.mobile import directory_url; directory_url(os.environ["DISCOVERY_URL"])'
+          fi
+          gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$ASSET" > "$RUNNER_TEMP/app.zip"
+          unset GH_TOKEN
+          python3 -m factory.package "$APP" "$REVISION" "$CHECKSUM" "$RUNNER_TEMP/app.zip"
+          python3 -c 'import os; from factory.mobile import validate_sources; validate_sources(os.environ["APP"])'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
+          log-accepted-android-sdk-licenses: false
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+          cache-disabled: true
+      - name: Lint, JUnit, release y emulador Android
+        env:
+          DISCOVERY_URL: ${{ vars.DISCOVERY_URL }}
+          VERSION_CODE: ${{ github.run_number }}
+        run: |
+          cd "apps/$APP"
+          pip install -q -r runtime.txt
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" >/dev/null
+          gradle -p android lintDebug testDebugUnitTest assembleRelease assembleDebugAndroidTest
+          bash android/emulator.sh
+          cp android/build/outputs/apk/release/*-unsigned.apk "$RUNNER_TEMP/unsigned.apk"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-tests
+          path: apps/*/android/build/reports
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: inputs.operation == 'deploy'
+        with:
+          name: unsigned
+          path: ${{ runner.temp }}/unsigned.apk
+          if-no-files-found: error
+          retention-days: 1
+  sign:
+    needs: native
+    if: inputs.operation == 'deploy' && needs.native.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
     outputs:
+      digest: ${{ steps.sign.outputs.digest }}
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: unsigned
+      - id: identity
+        run: |
+          [[ "$APP" =~ ^[a-z][a-z0-9-]{0,30}$ ]] || exit 1
+          echo "name=ANDROID_$(echo "$APP" | tr 'a-z-' 'A-Z_')" >> "$GITHUB_OUTPUT"
+          echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
+      - name: Comprobar identidad y alinear
+        run: |
+          pkg=$(aapt dump badging unsigned.apk | sed -n "s/^package: name='\([^']*\)'.*/\1/p")
+          [[ "$pkg" == "pe.factory.${APP//-/_}" ]]
+          zipalign -f -p 4 unsigned.apk aligned.apk
+      - id: sign
+        name: Firmar sin ejecutar código del repositorio hijo
+        env:
+          IDENTITY: ${{ secrets[steps.identity.outputs.name] }}
+        run: |
+          set -eu
+          umask 077
+          key=$(mktemp)
+          cert=$(mktemp)
+          trap 'rm -f "$key" "$cert"' EXIT
+          test -n "$IDENTITY"
+          printf %s "${IDENTITY%%.*}" | base64 -d > "$key"
+          printf %s "${IDENTITY#*.}" | base64 -d > "$cert"
+          unset IDENTITY
+          apksigner sign --key "$key" --cert "$cert" --out app.apk aligned.apk
+          apksigner verify --verbose --print-certs app.apk
+          echo "digest=$(sha256sum app.apk | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: app.apk
+          retention-days: 1
+  qa:
+    needs: [native, sign]
+    if: |
+      always() && !cancelled() && github.ref == 'refs/heads/main' &&
+      ((inputs.operation != 'qa' && inputs.operation != 'deploy') ||
+       inputs.app == 'inventario' || inputs.app == 'reservas' ||
+       (needs.native.result == 'success' && (inputs.operation == 'qa' || needs.sign.result == 'success')))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 24
+    outputs:
+      apk: ${{ needs.sign.outputs.digest }}
       revision: ${{ steps.source.outputs.revision }}
     steps:
       - uses: actions/checkout@v5
@@ -83,7 +195,28 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: apps/${{ inputs.app }}/package-lock.json
+      - uses: actions/download-artifact@v5
+        if: needs.sign.result == 'success'
+        with:
+          name: apk
+          path: apps/${{ inputs.app }}/delivery
+      - uses: android-actions/setup-android@v3
+        if: needs.sign.result == 'success'
+        with:
+          packages: 'platform-tools'
+          log-accepted-android-sdk-licenses: false
+      - name: Instalar la APK firmada en un dispositivo limpio
+        if: needs.sign.result == 'success'
+        env:
+          DIGEST: ${{ needs.sign.outputs.digest }}
+        run: |
+          test -n "$DIGEST"
+          echo "$DIGEST  apps/$APP/delivery/app.apk" | sha256sum -c -
+          bash blueprint/android/emulator.sh "apps/$APP/delivery/app.apk"
+          mv installed.png reports/current/android.png
       - name: Probar software y contenedor
+        env:
+          APK_SHA: ${{ needs.sign.outputs.digest }}
         if: inputs.operation == 'deploy' || inputs.operation == 'qa'
         run: |
           pip install -q -r requirements.txt
@@ -108,7 +241,7 @@ jobs:
           retention-days: 7
   cloud:
     needs: qa
-    if: inputs.operation != 'qa'
+    if: always() && !cancelled() && needs.qa.result == 'success' && inputs.operation != 'qa'
     runs-on: ubuntu-24.04
     timeout-minutes: 27
     permissions:
@@ -116,6 +249,8 @@ jobs:
       contents: read
     env:
       APP_SHA: ${{ needs.qa.outputs.revision }}
+      DISCOVERY_URL: ${{ vars.DISCOVERY_URL }}
+      APK_SHA: ${{ needs.qa.outputs.apk }}
       ECR_URL: ${{ vars.ECR_URL }}
       INSTANCE_PROFILE: ${{ vars.INSTANCE_PROFILE }}
       SECURITY_GROUP: ${{ vars.SECURITY_GROUP }}

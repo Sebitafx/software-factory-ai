@@ -9,6 +9,18 @@ from factory.check import directory
 ROOT = Path(__file__).resolve().parents[1]
 BLUEPRINT = ROOT / "blueprint"
 SUPPORT = (
+    ".github/workflows/android.yml",
+    "AndroidDownload.tsx",
+    "backend/mobile.py",
+    "delivery/README.txt",
+    *(
+        p.relative_to(BLUEPRINT).as_posix()
+        for p in sorted((BLUEPRINT / "android").rglob("*"))
+        if p.is_file()
+        and p.suffix in {".kts", ".kt", ".xml", ".sh", ".properties"}
+        and not set(p.parts).intersection({"build", ".gradle", ".idea"})
+        and p.name != "local.properties"
+    ),
     ".dockerignore",
     ".gitignore",
     ".gitattributes",
@@ -36,9 +48,9 @@ def install(app):
             text = text.replace('"name": "software-factory-ai"', f'"name": "app-{app}"')
         with target.open("x", encoding="utf-8", newline="\n") as stream:
             stream.write(
-                text.replace("__SLUG__", app).replace(
-                    "__TITLE__", app.replace("-", " ").title()
-                )
+                text.replace("__PACKAGE__", app.replace("-", "_"))
+                .replace("__SLUG__", app)
+                .replace("__TITLE__", app.replace("-", " ").title())
             )
 
 
@@ -50,6 +62,7 @@ def scaffold(name):
         )
     dest.mkdir(parents=True)
     (dest / "backend").mkdir()
+    (dest / "backend/__init__.py").touch()
     install(name)
     specs = dest / "specs"
     specs.mkdir()

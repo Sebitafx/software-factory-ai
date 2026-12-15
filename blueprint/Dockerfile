@@ -12,6 +12,7 @@ COPY runtime.txt .
 RUN pip install --no-cache-dir -r runtime.txt && useradd --uid 10001 --no-create-home app && mkdir /data && chown app /data
 COPY backend/ ./backend/
 COPY --from=web /src/dist/ ./public/
+COPY delivery/ ./delivery/
 USER app
 EXPOSE 8000
 HEALTHCHECK --interval=10s --timeout=3s CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"

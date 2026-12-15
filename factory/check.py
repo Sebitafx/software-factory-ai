@@ -1,4 +1,5 @@
 import json
+import os
 import re
 import runpy
 import time
@@ -56,6 +57,16 @@ def browser(app, url, public=False):
                     raise RuntimeError("Interfaz pública vacía")
             else:
                 runpy.run_path(str(directory(app) / "browser.py"))["check"](page, False)
+            from factory.mobile import enabled
+
+            if (public or os.getenv("APK_SHA")) and enabled(app):
+                link = page.get_by_role("link", name="Descargar APK")
+                if (
+                    link.get_attribute("href", timeout=8000)
+                    != url + f"/android/{app}.apk"
+                ):
+                    raise RuntimeError("La web no enlaza la APK verificada")
+                page.locator("aside svg").first.wait_for(state="visible")
             if errors:
                 raise RuntimeError(str(errors))
             page.screenshot(

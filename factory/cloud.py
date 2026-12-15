@@ -11,6 +11,7 @@ from pathlib import Path
 import boto3
 from botocore.exceptions import ClientError
 
+from factory import mobile
 from factory.check import browser, directory, record, verify
 
 FACTORY = "software-factory-ai"
@@ -78,6 +79,8 @@ def launch(ec2, app):
         {"Key": "App", "Value": app},
         {"Key": "Name", "Value": "sf-" + app},
     ]
+    if mobile.enabled(app):
+        tags.append({"Key": "Android", "Value": "v1"})
     return ec2.run_instances(
         ImageId=image["ImageId"],
         MinCount=1,
@@ -235,6 +238,14 @@ def execute(app, action, image):
         cid = remote(iid, ip, action, image, release)
         candidate = action == "deploy"
         version = verify(url, release if candidate else None)
+        apk = {}
+        if mobile.enabled(app):
+            digest = os.getenv("APK_SHA")
+            if candidate and not digest:
+                raise ValueError("Falta el hash firmado")
+            apk["apkSha256"] = mobile.verify_delivery(
+                app, url, digest, mobile.directory_url(os.getenv("DISCOVERY_URL", ""))
+            )
         browser(app, url, True)
         if candidate:
             remote(iid, ip, "commit")
@@ -245,6 +256,7 @@ def execute(app, action, image):
             "release": version,
             "ssm": cid,
             "image": image,
+            **apk,
             "autoStopUTC": deadline.isoformat(),
         }
     except Exception:

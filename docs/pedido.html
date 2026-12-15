@@ -47,13 +47,13 @@ const el=id=>document.getElementById(id);
 const value=id=>el(id).value.trim();
 function refresh(){
  const mode=value("mode"), idea=value("idea"), lines=value("features").split("\n").map(x=>x.trim()).filter(Boolean);
- const parts=["$software-factory "+(idea?"Convierte esta idea en una aplicación web.\n"+idea:"Crea una aplicación web con los siguientes requisitos.")];
+ const parts=["$software-factory "+(idea?"Convierte esta idea en una aplicación web y su APK nativa Android.\n"+idea:"Crea una aplicación web y su APK nativa Android con los siguientes requisitos.")];
  if(lines.length)parts.push("Quiero poder\n"+lines.map(s=>"• "+s.replace(/^[•*-] +/,"")).join("\n"));
- if(value("rule"))parts.push("Regla que debe cumplir la web\n"+value("rule"));
+ if(value("rule"))parts.push("Regla que deben cumplir ambas versiones\n"+value("rule"));
  if(value("accept"))parts.push("Prueba de aceptación\n"+value("accept"));
  if(value("details"))parts.push("Preferencias de diseño y datos\n"+value("details"));
  parts.push(mode==="ask"?"Antes de construir, hazme hasta cinco preguntas breves, una por vez, sobre lo que falte. Sugiere una respuesta para cada una y espera mi respuesta.":"Resuelve los detalles menores y documenta los supuestos.");
- parts.push(mode==="local"?"Usa datos ficticios. Ejecuta las pruebas solo en local y entrégame el informe. No publiques en GitHub ni en AWS.":"Usa datos ficticios. Genera especificaciones, implementa y prueba la web, crea su repositorio privado y publícala en AWS. Si funciona, devuelve solo la URL HTTPS verificada. Si falla, explica el bloqueo.");
+ parts.push(mode==="local"?"Usa datos ficticios. Ejecuta las pruebas solo en local y entrégame el informe. No publiques en GitHub ni en AWS.":"Usa datos ficticios. Genera especificaciones, implementa y prueba la web y Android nativo, crea su repositorio privado y publícala en AWS. Si funciona, devuelve solo la URL HTTPS verificada. Si falla, explica el bloqueo.");
  el("out").value=idea||lines.length?parts.join("\n\n"):"";
  el("copy").disabled=!el("out").value;el("status").textContent="";
  el("tip").textContent="Pega el texto en el chat de Codex dentro del proyecto software-factory-ai. "+(mode==="local"?"La prueba se realiza sin crear recursos en AWS.":"El despliegue puede generar cargos. Se admiten dos EC2, incluidas las detenidas. Apagado a los 60 minutos por encendido.");
@@ -61,7 +61,7 @@ function refresh(){
 el("questions").addEventListener("input",refresh);
 el("questions").addEventListener("submit",e=>e.preventDefault());
 el("example").onclick=()=>{
- el("idea").value="Una web de préstamos para el encargado de una biblioteca.";
+ el("idea").value="Una aplicación de préstamos para el encargado de una biblioteca.";
  el("features").value="Registrar libros con varios ejemplares\nBuscar por título y consultar disponibilidad\nPrestar y devolver ejemplares\nVer los préstamos vencidos";
  el("rule").value="Bloquea los préstamos cuando ya no haya ejemplares disponibles.";
  el("accept").value="Presto la última copia, verifico que no pueda volver a prestarse, la devuelvo y vuelve a estar disponible al recargar.";

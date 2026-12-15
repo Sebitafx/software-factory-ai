@@ -20,3 +20,14 @@ reports/
 .local/
 *.log
 /apps/
+*.dpapi
+*.jks
+*.keystore
+*.p12
+*.apk
+*.aab
+.gradle/
+.kotlin/
+.idea/
+local.properties
+android/build/

@@ -12,9 +12,30 @@ Fábrica académica de aplicaciones de gestión. Abre **esta carpeta** como proy
 
 La skill local `$software-factory` interpreta el pedido. Si se abrió la carpeta superior del curso, indica a Codex que lea el AGENTS.md de software-factory-ai. Codex redacta, programa y corrige. GitHub Actions aplica los controles y publica la imagen. No hace falta ejecutar un proceso de IA adicional en AWS. Los permisos del cliente de Codex pueden exigir autorizaciones puntuales.
 
+## Android nativo
+
+Cada petición nueva incluye una web y una aplicación nativa con Kotlin, Jetpack Compose y Room, en el mismo repositorio privado. La web de entrega incluye el enlace temporal y QR de la APK. Consulta el [contrato, firma, pruebas y operación](docs/android.md).
+
+```mermaid
+flowchart LR
+  A[Funcionalidades] --> B[Codex y Spec Kit]
+  B --> C[React]
+  B --> D[Kotlin y Compose]
+  B --> E[FastAPI]
+  C --> F[Docker y Playwright]
+  E --> F
+  D --> G[JUnit y emulador]
+  G --> H[Firma e instalación]
+  F --> I[Imagen validada]
+  H --> I
+  I --> J[EC2 · Web y QR]
+  D -. Directorio HTTPS .-> K[API Gateway y Lambda]
+  K -. Ubicación actual .-> J
+```
+
 ## Para la clase
 
-Hay dos repositorios privados independientes. [Inventario](https://github.com/Sebitafx/app-inventario) gestiona existencias, mínimos y movimientos. [Reservas](https://github.com/Sebitafx/app-reservas) gestiona turnos de estudio con prevención de conflictos, zona horaria de Lima y cancelaciones. Cada uno incluye su propio historial, CI, documentación, Dockerfile y dependencias. Las copias locales de apps/ se excluyen del Git central.
+Las aplicaciones tienen repositorios privados independientes. [Biblioteca](https://github.com/Sebitafx/app-biblioteca) es la primera con web y Android nativo. [Inventario](https://github.com/Sebitafx/app-inventario) gestiona existencias, mínimos y movimientos. [Reservas](https://github.com/Sebitafx/app-reservas) gestiona turnos de estudio con prevención de conflictos, zona horaria de Lima y cancelaciones. Cada uno incluye su propio historial, CI, documentación, Dockerfile y dependencias. Las copias locales de apps/ se excluyen del Git central.
 
 1. Prueba **«Enciende inventario»** con varios minutos de anticipación y abre el enlace nuevo. La IP cambia al volver a encender y se renueva HTTPS. Un enlace histórico puede pertenecer después a otra máquina.
 2. Escribe una lista de funcionalidades distinta. Revisa la ejecución en [Actions](https://github.com/Sebitafx/software-factory-ai/actions/workflows/factory.yml). Cada aplicación ocupa una de las dos plazas, incluso apagada.

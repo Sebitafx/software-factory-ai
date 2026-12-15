@@ -1,11 +1,11 @@
-# Cómo pedir una aplicación web
+# Cómo pedir una web y su APK nativa
 
 Abre **software-factory-ai** en Codex. Puedes abrir el [formulario local](pedido.html) en tu navegador o copiar uno de los siguientes mensajes y reemplazar los corchetes. Si ya tienes la lista de funcionalidades, usa la versión corta. No incluyas claves ni datos personales.
 
 ## 1. Pedido corto para la demostración
 
 ```text
-$software-factory Crea una web para [quién la usará] que permita
+$software-factory Crea una web y su APK nativa Android para [quién la usará] que permita
 [función 1], [función 2] y [función 3].
 Debe impedir [error importante].
 Usa datos ficticios y resuelve los detalles menores.
@@ -15,7 +15,7 @@ Publícala en AWS y devuélveme solo la URL cuando esté verificada.
 ## 2. Si todavía estás definiendo la idea
 
 ```text
-$software-factory Quiero una web para [idea o problema].
+$software-factory Quiero una web y su APK nativa Android para [idea o problema].
 Antes de construir, hazme hasta cinco preguntas breves, una por vez.
 Pregunta solo por decisiones que cambien lo que podrá hacer el usuario.
 Para cada pregunta sugiere una respuesta que pueda aceptar o cambiar.

@@ -43,6 +43,9 @@ def test_delivery(tmp_path, monkeypatch):
         "app-turnos/../infra/a",
         "app-turnos/.env",
         "app-turnos/key.pem",
+        "app-turnos/key.dpapi",
+        "app-turnos/signing.jks",
+        "app-turnos/delivery/app.apk",
         "/tmp/a",
     ],
 )
