@@ -1,0 +1,13 @@
+**
+!package*.json
+!tsconfig.json
+!vite.config.js
+!runtime.txt
+!apps/
+!apps/*/
+!apps/*/backend/
+!apps/*/backend/*.py
+!apps/*/*.ts
+!apps/*/*.tsx
+!apps/*/*.html
+!apps/*/*.css

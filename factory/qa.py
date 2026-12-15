@@ -1,0 +1,111 @@
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+from factory.check import REPORT, browser, directory, record, verify
+
+
+def qa(app):
+    path = directory(app)
+    if not path.is_dir():
+        raise ValueError("Aplicación ausente")
+    for name in ("spec", "plan", "tasks"):
+        content = (path / "specs" / (name + ".md")).read_text(encoding="utf-8")
+        if len(content) < 60 or "[FEATURE NAME]" in content or "$ARGUMENTS" in content:
+            raise ValueError("Especificación incompleta")
+    os.environ["APP"] = app
+    REPORT.mkdir(parents=True, exist_ok=True)
+    steps = []
+
+    def run(title, *args):
+        started = time.monotonic()
+        try:
+            subprocess.run(args, check=True)
+        finally:
+            steps.append(
+                {
+                    "test": title,
+                    "seconds": round(time.monotonic() - started, 1),
+                    "ok": False,
+                }
+            )
+            record("qa.json", steps)
+        steps[-1]["ok"] = True
+        record("qa.json", steps)
+
+    py = sys.executable
+    npm = shutil.which("npm.cmd" if os.name == "nt" else "npm")
+    run(
+        "Ruff", py, "-m", "ruff", "check", "factory", "infra/watchdog.py", path, "tests"
+    )
+    Path(".local").mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=".local") as tmp:
+        run(
+            "Controles de la fábrica",
+            py,
+            "-m",
+            "pytest",
+            "tests",
+            "-q",
+            "--basetemp",
+            tmp + "/unit",
+        )
+        run(
+            "API y persistencia",
+            py,
+            "-m",
+            "pytest",
+            path,
+            "-q",
+            "--basetemp",
+            tmp + "/api",
+            "--cov=" + path.as_posix() + "/backend",
+            "--cov-fail-under=80",
+            "--cov-report=term",
+            "--cov-report=json:" + str(REPORT / "coverage.json"),
+        )
+    run("Vitest", npm, "test")
+    run("TypeScript y Vite", npm, "run", "build")
+    tag = "factory-" + app + ":local"
+    run("Imagen Docker", "docker", "build", "--build-arg", "APP=" + app, "-t", tag, ".")
+    start = time.monotonic()
+    cid = subprocess.check_output(
+        [
+            "docker",
+            "run",
+            "-d",
+            "--rm",
+            "--cap-drop=ALL",
+            "--security-opt=no-new-privileges",
+            "-p",
+            "127.0.0.1::8000",
+            tag,
+        ],
+        text=True,
+    ).strip()
+    try:
+        endpoint = subprocess.check_output(
+            ["docker", "port", cid, "8000/tcp"], text=True
+        ).strip()
+        url = "http://" + endpoint
+        verify(url, "local")
+        browser(app, url)
+        steps.append(
+            {
+                "test": "Chromium sobre Docker",
+                "seconds": round(time.monotonic() - start, 1),
+                "ok": True,
+            }
+        )
+        record("qa.json", steps)
+        record("result.json", {"status": "QA correcto", "app": app, "image": tag})
+    finally:
+        subprocess.run(["docker", "stop", "-t", "3", cid], check=True)
+
+
+if __name__ == "__main__":
+    qa(sys.argv[1])

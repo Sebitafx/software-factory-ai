@@ -1,0 +1,145 @@
+name: Software Factory
+run-name: ${{ inputs.operation }} · ${{ inputs.app }} · ${{ inputs.trace }}
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Operación
+        type: choice
+        options: [qa, deploy, list, start, stop, delete]
+        required: true
+      app:
+        description: Identificador de aplicación
+        default: inventario
+        required: true
+      trace:
+        description: Código de seguimiento
+        default: manual
+      confirm:
+        description: Solo para eliminar, repetir aquí el identificador
+concurrency:
+  group: sf-resources
+  queue: max
+permissions:
+  contents: read
+env:
+  APP: ${{ inputs.app }}
+  OP: ${{ inputs.operation }}
+  AWS_REGION: us-east-1
+  PYTHONUTF8: '1'
+jobs:
+  qa:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Validar solicitud
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          [[ "$APP" =~ ^[a-z][a-z0-9-]{0,30}$ ]] || exit 1
+          [[ "$OP" != delete || "$CONFIRM" == "$APP" ]] || exit 1
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v5
+        if: inputs.operation == 'deploy' || inputs.operation == 'qa'
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Probar software y contenedor
+        if: inputs.operation == 'deploy' || inputs.operation == 'qa'
+        run: |
+          pip install -q -r requirements.txt
+          python -m playwright install chromium --only-shell
+          npm ci --no-audit --no-fund
+          python -m factory.qa "$APP"
+          docker save "factory-$APP:local" | gzip > /tmp/tested.tar.gz
+      - uses: actions/upload-artifact@v4
+        if: inputs.operation == 'deploy'
+        with:
+          name: tested
+          path: /tmp/tested.tar.gz
+          retention-days: 1
+      - if: always() && (inputs.operation == 'deploy' || inputs.operation == 'qa')
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: python -m factory.report "$APP"
+      - uses: actions/upload-artifact@v4
+        if: always() && (inputs.operation == 'deploy' || inputs.operation == 'qa')
+        with:
+          name: ${{ inputs.operation == 'deploy' && job.status == 'success' && 'qa' || 'evidencia' }}
+          path: reports/current
+          retention-days: 7
+  cloud:
+    needs: qa
+    if: inputs.operation != 'qa'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 27
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      ECR_URL: ${{ vars.ECR_URL }}
+      INSTANCE_PROFILE: ${{ vars.INSTANCE_PROFILE }}
+      SECURITY_GROUP: ${{ vars.SECURITY_GROUP }}
+      SUBNET_ID: ${{ vars.SUBNET_ID }}
+      WATCHDOG: ${{ vars.WATCHDOG }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - uses: actions/download-artifact@v5
+        if: inputs.operation == 'deploy'
+        with:
+          name: qa
+          path: reports/current
+      - uses: actions/download-artifact@v5
+        if: inputs.operation == 'deploy'
+        with:
+          name: tested
+          path: /tmp/tested
+      - run: |
+          pip install -q boto3==1.45.0
+          if [[ "$OP" == deploy || "$OP" == start ]]; then
+            pip install -q playwright==1.66.0
+            python -m playwright install chromium --only-shell
+          fi
+      - uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+          role-session-name: sf-${{ github.run_id }}
+          retry-max-attempts: 3
+      - name: Publicar imagen probada y verificar por HTTPS
+        run: |
+          image=-
+          if [[ "$OP" == deploy ]]; then
+            docker load -i /tmp/tested/tested.tar.gz
+            aws ecr get-login-password | docker login --username AWS --password-stdin "${ECR_URL%/*}"
+            tag="$APP-$GITHUB_SHA"
+            if ! aws ecr describe-images --repository-name sf-demo --image-ids imageTag="$tag" >/dev/null 2>&1; then
+              docker tag "factory-$APP:local" "$ECR_URL:$tag"
+              docker push "$ECR_URL:$tag"
+            fi
+            digest=$(aws ecr describe-images --repository-name sf-demo --image-ids imageTag="$tag" --query 'imageDetails[0].imageDigest' --output text)
+            image="$ECR_URL@$digest"
+          fi
+          python -m factory.cloud "$APP" "$OP" --image "$image"
+          cat reports/current/result.json >> "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: python -m factory.report "$APP"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencia
+          path: reports/current
+          retention-days: 7
