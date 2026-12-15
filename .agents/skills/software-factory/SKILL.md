@@ -18,4 +18,6 @@ Trabaja en la raíz de software-factory-ai. La entrada puede ser únicamente el 
 
 ## Operar
 
+Si se interrumpe la conexión local, recupera el informe de la ejecución original con `python -m factory.github recover <número-de-ejecución>`. No repitas el envío por un error de lectura. Una URL de un informe histórico solo es válida tras verificar que la instancia conserva esa IP y que el certificado y la versión siguen correspondiendo a la aplicación.
+
 Ejecuta `python -m factory.github list`, o sustituye list por `start <id>` o `stop <id>` según la petición. Cada encendido permite 60 minutos, con IP potencialmente distinta. Un despliegue en caliente no reinicia ese plazo. Una máquina detenida conserva el disco y ocupa uno de los dos cupos. Para eliminar pide confirmación explícita de la pérdida de datos y solo entonces usa `delete <id> --confirm <id>`. No reutilices un identificador de aplicación ajeno.

@@ -48,6 +48,8 @@ python -m factory.github start inventario
 python -m factory.github stop inventario
 ```
 
+Si se pierde internet o el equipo se suspende durante la demostración, la ejecución remota sigue en GitHub. Revisa Actions y usa `python -m factory.github recover 49620535302` con el número de la ejecución correspondiente. Solo descarga su informe. Para comprobar una dirección histórica pide primero el estado y vuelve a verificar la app activa.
+
 `python -m factory.github deploy <id>` publica la versión de main en GitHub. El cliente usa Git Credential Manager o GH_TOKEN con permisos para el repositorio privado y Actions. Las operaciones están serializadas. `python -m factory.new <id>` solo prepara una copia editable del ejemplo y las plantillas. La implementación de los requisitos la realiza Codex antes de publicar. Cada app mantiene su backend, frontend, pruebas y especificaciones. No incluyas contraseñas en el prompt ni en el repositorio.
 
 ## Administración inicial

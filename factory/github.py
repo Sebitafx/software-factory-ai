@@ -18,6 +18,27 @@ BASE = "https://api.github.com"
 
 
 def api(path, body=None, method=None):
+    if body is not None or method is not None:
+        return request(path, body, method)
+    for attempt in range(5):
+        try:
+            return request(path, None, None)
+        except OSError as exc:
+            if isinstance(exc, urllib.error.HTTPError) and exc.code not in (
+                408,
+                429,
+                500,
+                502,
+                503,
+                504,
+            ):
+                raise
+            if attempt == 4:
+                raise
+            time.sleep(2**attempt)
+
+
+def request(path, body, method):
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(BASE + path, data=data, method=method)
     req.add_unredirected_header("Authorization", "Bearer " + token)
@@ -70,22 +91,28 @@ def dispatch(app, action):
     import uuid
 
     trace = uuid.uuid4().hex
+    follow(trace=trace, app=app, action=action)
+
+
+def follow(trace=None, app=None, action=None, run_id=None):
     workflow = REPO + "/actions/workflows/factory.yml"
-    api(
-        workflow + "/dispatches",
-        {
-            "ref": "main",
-            "inputs": {
-                "app": app,
-                "operation": action,
-                "trace": trace,
-                "confirm": app if action == "delete" else "",
+    if run_id is None:
+        api(
+            workflow + "/dispatches",
+            {
+                "ref": "main",
+                "inputs": {
+                    "app": app,
+                    "operation": action,
+                    "trace": trace,
+                    "confirm": app if action == "delete" else "",
+                },
             },
-        },
-    )
-    run = None
-    for _ in range(180):
-        time.sleep(8)
+        )
+    run = {"id": run_id} if run_id is not None else None
+    for attempt in range(310):
+        if attempt:
+            time.sleep(8)
         if run:
             run = api(REPO + f"/actions/runs/{run['id']}")
         else:
@@ -93,14 +120,20 @@ def dispatch(app, action):
             run = next(
                 (x for x in runs["workflow_runs"] if trace in x["display_title"]), None
             )
+            if run:
+                print("Actions", run["html_url"], flush=True)
         if run and run["status"] == "completed":
             path = Path("reports") / str(run["id"])
             path.mkdir(parents=True, exist_ok=True)
+            downloaded = False
             for obj in api(REPO + f"/actions/runs/{run['id']}/artifacts")["artifacts"]:
                 if obj["name"] != "evidencia":
                     continue
                 archive = api(REPO + f"/actions/artifacts/{obj['id']}/zip")
                 with zipfile.ZipFile(io.BytesIO(archive)) as z:
+                    downloaded = (
+                        "result.json" in z.namelist() and "index.html" in z.namelist()
+                    )
                     for file in (
                         "index.html",
                         "result.json",
@@ -112,8 +145,14 @@ def dispatch(app, action):
                             (path / file).write_bytes(z.read(file))
             if run["conclusion"] != "success":
                 raise SystemExit("Falló la ejecución " + run["html_url"])
+            if not downloaded:
+                raise SystemExit("Falta evidencia descargable en " + run["html_url"])
             result = json.loads((path / "result.json").read_text(encoding="utf-8"))
-            print(result.get("url") or result)
+            print(
+                path / "index.html"
+                if run_id is not None
+                else result.get("url") or result
+            )
             return
     raise SystemExit("Tiempo de espera agotado. Verifica Actions antes de reintentar.")
 
@@ -132,6 +171,7 @@ if __name__ == "__main__":
             "list",
             "delete",
             "configure",
+            "recover",
         ],
     )
     p.add_argument("app", nargs="?", default="inventario")
@@ -140,6 +180,8 @@ if __name__ == "__main__":
     repo = connect(args.action == "init")
     if args.action in ("init", "info"):
         print(repo["html_url"], repo["id"], repo["owner"]["id"], repo["private"])
+    elif args.action == "recover":
+        follow(run_id=int(args.app))
     elif args.action == "configure":
         variables = json.loads(
             Path(".local/outputs.json").read_text(encoding="utf-8-sig")
