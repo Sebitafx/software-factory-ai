@@ -19,6 +19,21 @@ REGION = "us-east-1"
 HERE = Path(__file__).parent
 
 
+def deadline_for(vm):
+    # Excepción de la demostración de FoodExpress. Caduca el 19/12 a las 23:59 de Lima.
+    launch = vm["LaunchTime"]
+    until = datetime(2026, 12, 20, 4, 59, tzinfo=UTC)
+    tags = {t["Key"]: t["Value"] for t in vm.get("Tags", [])}
+    if (
+        tags.get("Factory") == "software-factory-ai"
+        and tags.get("App") == "foodexpress"
+        and tags.get("Android") == "v1"
+        and launch < until
+    ):
+        return until
+    return launch + timedelta(hours=1)
+
+
 def inventory(ec2):
     pages = ec2.get_paginator("describe_instances").paginate(
         Filters=[
@@ -81,6 +96,22 @@ def launch(ec2, app):
     ]
     if mobile.enabled(app):
         tags.append({"Key": "Android", "Value": "v1"})
+    boot = (HERE / "boot.sh").read_text(encoding="utf-8")
+    if app == "foodexpress":
+        launched = datetime.now(UTC)
+        cutoff = deadline_for({"Tags": tags, "LaunchTime": launched})
+        if cutoff > launched + timedelta(hours=1):
+            # Override en memoria, limitado a este arranque y a una fecha absoluta.
+            boot += f"""
+mkdir -p /run/systemd/system/sf-hour.timer.d
+cat >/run/systemd/system/sf-hour.timer.d/demo.conf <<'DEMO'
+[Timer]
+OnBootSec=
+OnCalendar={cutoff:%Y-%m-%d %H:%M:%S} UTC
+DEMO
+systemctl daemon-reload
+systemctl restart sf-hour.timer
+"""
     return ec2.run_instances(
         ImageId=image["ImageId"],
         MinCount=1,
@@ -104,7 +135,7 @@ def launch(ec2, app):
                 "DeleteOnTermination": True,
             }
         ],
-        UserData=(HERE / "boot.sh").read_text(encoding="utf-8"),
+        UserData=boot,
         MetadataOptions={"HttpTokens": "required", "HttpPutResponseHopLimit": 1},
         BlockDeviceMappings=[
             {
@@ -231,7 +262,7 @@ def execute(app, action, image):
         )
         info = ec2.describe_instances(**ids)["Reservations"][0]["Instances"][0]
         ip = str(ipaddress.IPv4Address(info["PublicIpAddress"]))
-        deadline = info["LaunchTime"] + timedelta(hours=1)
+        deadline = deadline_for(info)
         if datetime.now(UTC) + timedelta(minutes=3) > deadline:
             raise RuntimeError("Sesión próxima a finalizar. Detén y enciende de nuevo.")
         url = "https://" + ip
